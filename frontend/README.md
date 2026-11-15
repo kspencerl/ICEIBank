@@ -38,11 +38,11 @@ O frontend deve ser servido por HTTP. Não abra `index.html` diretamente com `fi
 
 A interface permite:
 
-- autenticar no endpoint `/auth/login`;
-- escolher a agência de entrada entre as portas `4000`, `4001` e `4002`;
-- consultar o status da agência, incluindo o relógio vetorial e a quantidade de contas locais;
-- consultar o saldo de uma conta;
-- depositar e sacar;
+- autenticar no endpoint `/auth/login`.
+- escolher a agência de entrada entre as portas `4000`, `4001` e `4002`.
+- consultar o status da agência, incluindo o relógio vetorial e a quantidade de contas locais.
+- consultar o saldo de uma conta.
+- depositar e sacar.
 - transferir entre contas da mesma agência ou de agências diferentes.
 
 A distinção entre transferência local e entre agências é feita pelo backend. O frontend apenas exibe a mensagem retornada pela API.
@@ -73,10 +73,10 @@ A conta consultada ou movimentada precisa pertencer à agência escolhida, confo
 
 As respostas de erro são exibidas na própria interface:
 
-- `400` para dados inválidos ou saldo insuficiente;
-- `401` para sessão ausente, token inválido ou token expirado;
-- `404` para conta inexistente na agência selecionada;
-- `502` quando a agência de destino não responde.
+- `400` para dados inválidos ou saldo insuficiente.
+- `401` para sessão ausente, token inválido ou token expirado.
+- `404` para conta inexistente na agência selecionada.
+- `503` quando a mensageria está indisponível.
 
 ## Estrutura
 
@@ -86,3 +86,9 @@ frontend/
 ├── styles.css   # estilos e layout
 └── app.js       # estado, autenticação e chamadas à API
 ```
+
+## Usar com o app Android
+
+O frontend e o app usam as mesmas contas e a mesma API. Crie as contas pelo Postman antes de consultar na interface, pois os clientes não têm formulário de criação. Por exemplo, a conta 300 pertence à agência 0, a 301 à agência 1 e a 303 à agência 0. Ao reiniciar uma agência, é necessário recriar suas contas em memória.
+
+Para demonstrar conflito offline, faça uma operação no app desconectado e altere a mesma conta pelo frontend antes de reconectar o dispositivo. O backend rejeitará a fila antiga com 409 e o app mostrará o saldo real para revisão. Nenhuma alteração no código web é necessária para usar o campo adicional `vetorAtual` da API.

@@ -200,7 +200,7 @@ Execute a suíte do projeto com:
 ./gradlew test
 ```
 
-Os testes em `src/test/java` cobrem as validações financeiras, as três regras do relógio vetorial, a eleição e o heartbeat (`BullyServiceTest`) e o contrato de sincronização (`SincronizacaoTest`). Resultado atual: 19 testes.
+Os testes em `src/test/java` cobrem as validações financeiras, as regras do relógio vetorial, a eleição e o heartbeat (`BullyServiceTest`) e o contrato de sincronização (`SincronizacaoTest`). Resultado atual: 21 testes.
 
 ## Sprint 3 — Parte A: eleição inicial
 
@@ -228,7 +228,7 @@ Cada resposta informa `idAgencia` e `liderAtual`. Com as três agências ativas,
 
 As rotas `POST /bully/eleicao`, `POST /bully/coordenador` e `GET /bully/lider` são públicas conforme o roteiro. Operações bancárias continuam exigindo JWT. Os eventos da eleição são gravados nos logs existentes e transportam o relógio vetorial.
 
-Testes: `./gradlew test`. Evidências e resultados da execução: [evidencias/sprint3/README.md](../evidencias/sprint3/README.md). Respostas conceituais: [RESPOSTAS.md](../RESPOSTAS.md).
+Testes: `./gradlew test`. As capturas ficam em `evidencias/sprint3/`. Respostas conceituais: [RESPOSTAS.md](../RESPOSTAS.md).
 
 ## Sprint 3 — Parte B: heartbeat e failover
 
@@ -245,7 +245,7 @@ Reinicie as agências para aplicar a configuração. Os valores precisam ser pos
 
 Essa configuração é opcional e operacional; a funcionalidade adicional escolhida para a entrega é o histórico de líderes na aba Conta do app. A rota `GET /bully/lider` mantém `idAgencia` e `liderAtual` e também retorna `historico`, com até dez mudanças observadas localmente, da mais recente para a mais antiga. O histórico é mantido em memória e reinicia junto com o processo. A interface mostra as três entradas mais recentes.
 
-Para testar, suba as três agências com os comandos anteriores e confirme líder 2. Encerre a agência 2 com `Ctrl+C`, aguarde a reeleição e consulte `/bully/lider` nas portas 4000 e 4001: ambas devem indicar líder 1. Suba a agência 2 novamente e confirme que as três voltam à líder 2. A queda, o `LIDER_NAO_RESPONDEU` e a reeleição estão em `evidencias/sprint3/failover.png`; o roteiro completo está em [evidencias/sprint3/README.md](../evidencias/sprint3/README.md).
+Para testar, suba as três agências com os comandos anteriores e confirme líder 2. Encerre a agência 2 com `Ctrl+C`, aguarde a reeleição e consulte `/bully/lider` nas portas 4000 e 4001: ambas devem indicar líder 1. Suba a agência 2 novamente e confirme que as três voltam à líder 2. A queda, o `LIDER_NAO_RESPONDEU` e a reeleição estão em `evidencias/sprint3/failover.png`.
 
 ## Sprint 3 — Parte C: histórico de lideranças
 
@@ -272,4 +272,4 @@ Tipos: `DEPOSITO`, `SAQUE`, `TRANSFERENCIA` (também exige `idDestino`). O vetor
 
 O identificador evita duplicar uma operação aceita quando o app não recebe a resposta e tenta de novo. Reutilizar o identificador com outros dados retorna 409. Contas, vetores e deduplicação duram a vida do processo. Transferências entre agências continuam usando RabbitMQ e o 200 confirma publicação, não o crédito final.
 
-Para testar no Postman: crie uma conta, consulte e guarde `vetorAtual`, faça um depósito online e sincronize com o vetor antigo (409). A captura `conflito-sincronizacao.png` está em `evidencias/sprint3/`. Em seguida, revise o saldo e repita com o vetor atual para confirmar o sucesso. Veja os corpos completos no [roteiro de evidências](../evidencias/sprint3/README.md).
+Para testar no Postman: crie uma conta, consulte e guarde `vetorAtual`, faça um depósito online e sincronize com o vetor antigo (409). A captura `conflito-sincronizacao.png` está em `evidencias/sprint3/`. Em seguida, revise o saldo e repita com o vetor atual para confirmar o sucesso.

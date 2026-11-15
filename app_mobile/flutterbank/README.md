@@ -102,4 +102,4 @@ flutter build apk --debug
 
 A suíte cobre UI otimista antes da resposta, fila offline + reconexão, reabertura sem sessão, 409/400 com revisão, 401 com preservação da fila, fallback de liderança, cache legado, contrato da API, formatação e layout das três abas em 360 dp. Resultado esperado: `No issues found!` e `All tests passed!` (21 testes).
 
-O APK fica em `build/app/outputs/flutter-apk/app-debug.apk`. O roteiro das evidências (incluindo as capturas que dependem de emulador e das três agências) está em [evidencias/sprint3/README.md](../../evidencias/sprint3/README.md).
+O APK fica em `build/app/outputs/flutter-apk/app-debug.apk`. As capturas das partes D, E e F ficam em `../../evidencias/sprint3/`.
