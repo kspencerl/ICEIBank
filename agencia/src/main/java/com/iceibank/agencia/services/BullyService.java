@@ -6,6 +6,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -14,7 +16,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -27,6 +33,7 @@ import java.util.stream.IntStream;
 /** Eleição Bully com heartbeat e failover automático. */
 @Service
 public class BullyService {
+    private static final Logger log = LoggerFactory.getLogger(BullyService.class);
     private final Duration timeout;
     private final long intervaloHeartbeat;
     private final int idAgencia;
@@ -40,6 +47,9 @@ public class BullyService {
     private boolean eleicaoEmAndamento;
     private boolean eleicaoSolicitadaDuranteExecucao;
     private volatile Integer liderAtual;
+    private final Deque<TransicaoLideranca> historicoLideres = new ArrayDeque<>();
+
+    public record TransicaoLideranca(int liderId, Instant ocorreuEm) {}
 
     @Autowired
     public BullyService(@Value("${agencia.id}") int idAgencia,
@@ -76,6 +86,7 @@ public class BullyService {
     // O servidor já está aceitando conexões quando esta eleição é iniciada.
     @EventListener(ApplicationReadyEvent.class)
     public void aoIniciar() {
+        log.info("Bully configurado: heartbeat={}ms, timeout={}ms", intervaloHeartbeat, timeout.toMillis());
         iniciarEleicao();
         heartbeat.scheduleWithFixedDelay(this::verificarLider,
                 intervaloHeartbeat, intervaloHeartbeat, TimeUnit.MILLISECONDS);
@@ -138,7 +149,8 @@ public class BullyService {
         }
     }
 
-    private void tornarMeLider() {
+    private synchronized void tornarMeLider() {
+        registrarLideranca(idAgencia);
         liderAtual = idAgencia;
         registro.registrarEvento(relogio.eventoLocal(), "TORNOU_LIDER", Map.of("idAgencia", idAgencia));
         IntStream.range(0, urls.length)
@@ -166,7 +178,18 @@ public class BullyService {
             iniciarEleicao();
             return;
         }
+        registrarLideranca(liderId);
         liderAtual = liderId;
+    }
+
+    private void registrarLideranca(int novoLider) {
+        if (Objects.equals(liderAtual, novoLider)) return;
+        historicoLideres.addFirst(new TransicaoLideranca(novoLider, Instant.now()));
+        while (historicoLideres.size() > 10) historicoLideres.removeLast();
+    }
+
+    public synchronized List<TransicaoLideranca> obterHistoricoLideres() {
+        return List.copyOf(historicoLideres);
     }
 
     private boolean enviar(int destino, String rota, Object corpo) {

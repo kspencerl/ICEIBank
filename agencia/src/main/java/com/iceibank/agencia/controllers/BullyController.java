@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.List;
 
 @RestController
 @RequestMapping("/bully")
@@ -13,12 +14,14 @@ import java.util.Map;
 public class BullyController {
     public record EleicaoRequest(Integer origemId, int[] vetorEnvio) {}
     public record CoordenadorRequest(Integer liderId, int[] vetorEnvio) {}
-    public record LiderResponse(int idAgencia, Integer liderAtual) {}
+    public record LiderResponse(int idAgencia, Integer liderAtual,
+            List<BullyService.TransicaoLideranca> historico) {}
     private final BullyService bully;
 
     @GetMapping("/lider")
     public LiderResponse lider() {
-        return new LiderResponse(bully.obterIdAgencia(), bully.obterLiderAtual());
+        return new LiderResponse(bully.obterIdAgencia(), bully.obterLiderAtual(),
+                bully.obterHistoricoLideres());
     }
 
     @PostMapping("/eleicao")

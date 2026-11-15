@@ -200,11 +200,11 @@ Execute a suíte do projeto com:
 ./gradlew test
 ```
 
-Os testes unitários cobrem as validações financeiras e as três regras do relógio vetorial em `src/test/java`.
+Os testes em `src/test/java` cobrem as validações financeiras, as três regras do relógio vetorial, a eleição e o heartbeat (`BullyServiceTest`) e o contrato de sincronização (`SincronizacaoTest`). Resultado atual: 19 testes.
 
 ## Sprint 3 — Parte A: eleição inicial
 
-Cada agência inicia uma eleição quando o servidor está pronto. O maior ID ativo vence. O heartbeat é descrito na Parte B abaixo.
+Cada agência inicia uma eleição automaticamente quando o servidor fica pronto (`ApplicationReadyEvent`). O maior ID ativo vence.
 
 As URLs estão em `src/main/resources/application.yaml`, na propriedade `bully.urls`, em ordem de ID 0, 1 e 2. O padrão usa portas 4000, 4001 e 4002. Para outras portas, configure `BULLY_URLS` no `.env` e informe a porta ao launcher.
 
@@ -216,7 +216,7 @@ Execute um comando em cada terminal, na pasta `agencia`:
 ./run-agencia.sh 2
 ```
 
-Depois de as três iniciarem, consulte no Postman (GET, No Auth) ou no terminal:
+Depois de as três iniciarem, aguarde a eleição terminar e consulte no Postman (GET, No Auth) ou no terminal:
 
 ```bash
 curl http://localhost:4000/bully/lider
@@ -224,7 +224,7 @@ curl http://localhost:4001/bully/lider
 curl http://localhost:4002/bully/lider
 ```
 
-Cada resposta informa `idAgencia` e `liderAtual`. As três devem indicar líder 2.
+Cada resposta informa `idAgencia` e `liderAtual`. Com as três agências ativas, as três devem indicar líder 2. Durante a subida, é normal mais de uma agência se declarar líder antes da convergência; o heartbeat da Parte B corrige a liderança em seguida.
 
 As rotas `POST /bully/eleicao`, `POST /bully/coordenador` e `GET /bully/lider` são públicas conforme o roteiro. Operações bancárias continuam exigindo JWT. Os eventos da eleição são gravados nos logs existentes e transportam o relógio vetorial.
 
@@ -232,10 +232,44 @@ Testes: `./gradlew test`. Evidências e resultados da execução: [evidencias/sp
 
 ## Sprint 3 — Parte B: heartbeat e failover
 
-Após a eleição inicial, cada agência consulta a líder em `GET /bully/lider` a cada 3 segundos. Se ela não responder com HTTP 200 dentro do timeout, registra `LIDER_NAO_RESPONDEU`, esquece a líder e inicia outra eleição. A própria líder não consulta a si mesma. Ao voltar, uma agência inicia sua eleição normalmente e pode reassumir a liderança se tiver o maior ID.
+A cada 3 segundos (`bully.heartbeat-ms`), a agência consulta a líder com timeout de 1 segundo (`bully.timeout-ms`). Se a líder não responde, ela registra `LIDER_NAO_RESPONDEU`, limpa a liderança conhecida e inicia uma nova eleição automaticamente. Assim, parar a agência 2 faz a agência 1 assumir, e o retorno da 2 a torna líder de novo por ter o maior ID ativo. O comportamento é implementado em `BullyService.verificarLider` e coberto por `BullyServiceTest`.
 
-Configuração em `src/main/resources/application.yaml`: `bully.heartbeat-ms: 3000` e `bully.timeout-ms: 1000`. O intervalo é contado após cada verificação terminar; a detecção inclui a espera do timeout e a eleição leva tempo adicional.
+Por padrão, `bully.heartbeat-ms` é 3000 e `bully.timeout-ms` é 1000. Os valores podem ser configurados no `agencia/.env` com `BULLY_HEARTBEAT_MS` e `BULLY_TIMEOUT_MS`, em milissegundos. As três agências devem usar os mesmos valores para manter comportamento previsível. Exemplo para uma demonstração mais rápida:
 
-Para testar, suba as três agências com os comandos anteriores e confirme líder 2. Encerre a agência 2 com `Ctrl+C`, aguarde a reeleição e consulte `/bully/lider` nas portas 4000 e 4001: ambas devem indicar líder 1. Suba a agência 2 novamente e confirme que as três voltam à líder 2.
+```dotenv
+BULLY_HEARTBEAT_MS=1500
+BULLY_TIMEOUT_MS=700
+```
 
-Capture a queda, os logs da reeleição e as duas respostas com data visível (`date -Is`) em `evidencias/sprint3/failover.png`. Consulte também o [roteiro da evidência](../evidencias/sprint3/README.md).
+Reinicie as agências para aplicar a configuração. Os valores precisam ser positivos; o backend recusa iniciar com zero ou número negativo. O intervalo é contado após cada verificação terminar; a detecção inclui a espera do timeout e a eleição leva tempo adicional.
+
+Essa configuração é opcional e operacional; a funcionalidade adicional escolhida para a entrega é o histórico de líderes na aba Conta do app. A rota `GET /bully/lider` mantém `idAgencia` e `liderAtual` e também retorna `historico`, com até dez mudanças observadas localmente, da mais recente para a mais antiga. O histórico é mantido em memória e reinicia junto com o processo. A interface mostra as três entradas mais recentes.
+
+Para testar, suba as três agências com os comandos anteriores e confirme líder 2. Encerre a agência 2 com `Ctrl+C`, aguarde a reeleição e consulte `/bully/lider` nas portas 4000 e 4001: ambas devem indicar líder 1. Suba a agência 2 novamente e confirme que as três voltam à líder 2. A queda, o `LIDER_NAO_RESPONDEU` e a reeleição estão em `evidencias/sprint3/failover.png`; o roteiro completo está em [evidencias/sprint3/README.md](../evidencias/sprint3/README.md).
+
+## Sprint 3 — Parte C: histórico de lideranças
+
+Na pasta `agencia`, execute:
+
+```bash
+date -Is
+node historico-lideranca.js
+```
+
+O script lê `logs/eventos-agencia-*.log`, lista os cinco tipos de evento Bully e mostra a linha do tempo por hora de parede (UTC, indicado por `Z`). Declarações consecutivas do mesmo líder são agrupadas na linha do tempo; os eventos completos continuam na primeira listagem. Os logs incluem as execuções anteriores.
+
+A saída com a data visível está em `evidencias/sprint3/historico-lideranca.png`. A linha do tempo cobre a subida, o failover e o retorno da agência 2; a captura `failover.png` mostra a queda da 2 e a assunção da 1.
+
+## Sprint 3 — Parte E: sincronização offline
+
+`GET /contas/{id}` inclui `vetorAtual`. `POST /contas/{id}/sincronizar` exige JWT e recebe:
+
+```json
+{"operacaoId":"mobile-001","tipo":"DEPOSITO","valor":10,"vetorConhecido":[1,0,0]}
+```
+
+Tipos: `DEPOSITO`, `SAQUE`, `TRANSFERENCIA` (também exige `idDestino`). O vetor precisa ser igual ao atual da agência; qualquer diferença devolve 409 com `vetorAtual` e `contaAtual`. A comparação e a aplicação são protegidas pelo mesmo bloqueio das operações financeiras. O evento `SINCRONIZACAO_OFFLINE` identifica a operação nos logs.
+
+O identificador evita duplicar uma operação aceita quando o app não recebe a resposta e tenta de novo. Reutilizar o identificador com outros dados retorna 409. Contas, vetores e deduplicação duram a vida do processo. Transferências entre agências continuam usando RabbitMQ e o 200 confirma publicação, não o crédito final.
+
+Para testar no Postman: crie uma conta, consulte e guarde `vetorAtual`, faça um depósito online e sincronize com o vetor antigo (409). A captura `conflito-sincronizacao.png` está em `evidencias/sprint3/`. Em seguida, revise o saldo e repita com o vetor atual para confirmar o sucesso. Veja os corpos completos no [roteiro de evidências](../evidencias/sprint3/README.md).
