@@ -33,3 +33,9 @@ bully:
   urls: ${BULLY_URLS:http://localhost:4000,http://localhost:4001,http://localhost:4002}
   heartbeat-ms: ${BULLY_HEARTBEAT_MS:3000}
   timeout-ms: ${BULLY_TIMEOUT_MS:1000}
+
+# O arquivo sera usado pelo estado duravel introduzido na proxima etapa do Sprint 4.
+estado:
+  arquivo: ${ESTADO_ARQUIVO:/dados/estado.json}
+interno:
+  segredo: ${TOKEN_INTERNO:${INTERNO_SEGREDO:nao-configurado}}

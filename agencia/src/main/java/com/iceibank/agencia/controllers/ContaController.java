@@ -8,7 +8,8 @@ import com.iceibank.agencia.services.EventLogService;
 import com.iceibank.agencia.services.RelogioVetorial;
 import com.iceibank.agencia.services.ContaRepository;
 import com.iceibank.agencia.services.ValidacaoFinanceira;
-import lombok.RequiredArgsConstructor;
+import com.iceibank.agencia.services.SaldoService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,7 +19,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/contas")
-@RequiredArgsConstructor
 public class ContaController {
 
     @Value("${agencia.id:0}")
@@ -29,6 +29,19 @@ public class ContaController {
     private final EventLogService registro;
     private final ContaRepository contas;
     private final ValidacaoFinanceira validacaoFinanceira;
+    private final SaldoService saldo;
+
+    @Autowired
+    public ContaController(AppRouting appRouting, RelogioVetorial relogio, EventLogService registro,
+                           ContaRepository contas, ValidacaoFinanceira validacaoFinanceira, SaldoService saldo) {
+        this.appRouting = appRouting; this.relogio = relogio; this.registro = registro;
+        this.contas = contas; this.validacaoFinanceira = validacaoFinanceira; this.saldo = saldo;
+    }
+    /** Construtor de compatibilidade dos testes unitarios anteriores ao Sprint 4. */
+    public ContaController(AppRouting appRouting, RelogioVetorial relogio, EventLogService registro,
+                           ContaRepository contas, ValidacaoFinanceira validacaoFinanceira) {
+        this(appRouting, relogio, registro, contas, validacaoFinanceira, null);
+    }
 
     @PostMapping
     public ResponseEntity<?> criarConta(@RequestBody CriarContaRequest req) {
@@ -88,6 +101,7 @@ public class ContaController {
 
             int[] ts = relogio.eventoLocal();
             conta.setSaldo(conta.getSaldo() + req.valor());
+            contas.persistir();
 
             registro.registrarEvento(ts, "DEPOSITO", Map.of(
                 "id", id,
@@ -110,13 +124,15 @@ public class ContaController {
                 return ResponseEntity.badRequest()
                     .body(Map.of("erro", "O valor deve ser positivo e finito."));
             }
-            if (conta.getSaldo() < req.valor()) {
+            double disponivel = saldo == null ? conta.getSaldo() : saldo.disponivel(id, conta.getSaldo());
+            if (disponivel < req.valor()) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                         .body(Map.of("erro", "Saldo insuficiente."));
             }
 
             int[] ts = relogio.eventoLocal();
             conta.setSaldo(conta.getSaldo() - req.valor());
+            contas.persistir();
 
             registro.registrarEvento(ts, "SAQUE", Map.of(
                 "id", id,

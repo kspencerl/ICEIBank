@@ -34,6 +34,7 @@ public class CreditoRemotoService {
         }
 
         conta.setSaldo(conta.getSaldo() + mensagem.valor());
+        contas.persistir();
         registro.registrarEvento(vetor, "TRANSFERENCIA_CREDITO_REMOTO", detalhes(mensagem));
         return true;
     }

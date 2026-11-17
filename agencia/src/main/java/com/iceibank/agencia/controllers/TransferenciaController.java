@@ -53,6 +53,7 @@ public class TransferenciaController {
             AgenciaConfig agenciaDestino = appRouting.obterAgenciaResponsavel(req.idDestino());
             int[] vetorDebito = relogio.eventoLocal();
             contaOrigem.setSaldo(contaOrigem.getSaldo() - req.valor());
+            contas.persistir();
             registrar(vetorDebito, "TRANSFERENCIA_DEBITO", detalhesTransferencia(req));
 
             if (agenciaDestino.id() == idAgenciaLocal) {
@@ -65,6 +66,7 @@ public class TransferenciaController {
 
                 int[] vetorCredito = relogio.eventoLocal();
                 contaDestino.setSaldo(contaDestino.getSaldo() + req.valor());
+                contas.persistir();
                 registrar(vetorCredito, "TRANSFERENCIA_CREDITO", detalhesTransferencia(req));
                 return ResponseEntity.ok(Map.of("mensagem", "Transferência concluída (mesma agência)."));
             }
@@ -79,6 +81,7 @@ public class TransferenciaController {
             } catch (AmqpException erro) {
                 // Broker inacessível: nada foi publicado, então desfazemos o débito.
                 contaOrigem.setSaldo(contaOrigem.getSaldo() + req.valor());
+                contas.persistir();
                 Map<String, Object> detalhes = detalhesTransferencia(req);
                 detalhes.put("erro", erro.getMessage());
                 registrar(relogio.eventoLocal(), "TRANSFERENCIA_FALHOU", detalhes);

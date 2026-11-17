@@ -38,3 +38,5 @@ out/
 
 ### Environment secrets ###
 **/.env
+agencia/data/
+serverless/build/
