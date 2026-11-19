@@ -42,6 +42,7 @@ public class BullyService {
     private final EventLogService registro;
     private final ObjectMapper mapper;
     private final HttpClient http;
+    @Value("${interno.segredo}") private String tokenInterno = "";
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor();
     private boolean eleicaoEmAndamento;
@@ -195,7 +196,7 @@ public class BullyService {
     private boolean enviar(int destino, String rota, Object corpo) {
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(urls[destino] + rota))
-                    .timeout(timeout).header("Content-Type", "application/json")
+                    .timeout(timeout).header("Content-Type", "application/json").header("x-token-interno", tokenInterno)
                     .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(corpo))).build();
             return respondeu(req);
         } catch (IOException erro) {

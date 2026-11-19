@@ -1,0 +1,56 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Defina RABBITMQ_USER no .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Defina RABBITMQ_PASSWORD no .env}
+    ports:
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+
+  agencia-0:
+    build: ./agencia
+    restart: on-failure
+    ports: ["4000:4000"]
+    environment: &agencia-env
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
+      AUTH_USERNAME: ${AUTH_USERNAME:?Defina AUTH_USERNAME no .env}
+      AUTH_PASSWORD: ${AUTH_PASSWORD:?Defina AUTH_PASSWORD no .env}
+      TOKEN_INTERNO: ${TOKEN_INTERNO:?Defina TOKEN_INTERNO no .env}
+      BULLY_URLS: http://agencia-0:4000,http://agencia-1:4000,http://agencia-2:4000
+      SERVER_PORT: 4000
+      AGENCIA_ID: 0
+    volumes:
+      - agencia-0-data:/dados
+    depends_on: [rabbitmq]
+
+  agencia-1:
+    build: ./agencia
+    restart: on-failure
+    ports: ["4001:4000"]
+    environment:
+      <<: *agencia-env
+      AGENCIA_ID: 1
+    volumes:
+      - agencia-1-data:/dados
+    depends_on: [rabbitmq]
+
+  agencia-2:
+    build: ./agencia
+    restart: on-failure
+    ports: ["4002:4000"]
+    environment:
+      <<: *agencia-env
+      AGENCIA_ID: 2
+    volumes:
+      - agencia-2-data:/dados
+    depends_on: [rabbitmq]
+
+volumes:
+  rabbitmq-data:
+  agencia-0-data:
+  agencia-1-data:
+  agencia-2-data:
