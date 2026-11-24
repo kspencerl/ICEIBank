@@ -54,7 +54,7 @@ class SincronizacaoTest {
         var contas = new ContaController(mock(AppRouting.class),relogio,log,repo,new ValidacaoFinanceira());
         var sync = new SincronizacaoController(relogio,repo,contas,mock(TransferenciaController.class),log);
         assertEquals(400,sync.sincronizar(3,new SincronizacaoController.Operacao("x","DEPOSITO",-1.0,null,new int[]{0,0,0})).getStatusCode().value());
-        assertEquals(400,sync.sincronizar(3,new SincronizacaoController.Operacao("x","SAQUE",101.0,null,new int[]{0,0,0})).getStatusCode().value());
+        assertEquals(422,sync.sincronizar(3,new SincronizacaoController.Operacao("x","SAQUE",101.0,null,new int[]{0,0,0})).getStatusCode().value());
         assertEquals(400,sync.sincronizar(3,new SincronizacaoController.Operacao("x","TRANSFERENCIA",1.0,null,new int[]{0,0,0})).getStatusCode().value());
         assertEquals(404,sync.sincronizar(99,new SincronizacaoController.Operacao("x","DEPOSITO",1.0,null,new int[]{0,0,0})).getStatusCode().value());
         assertEquals(100,repo.buscar(3).getSaldo());

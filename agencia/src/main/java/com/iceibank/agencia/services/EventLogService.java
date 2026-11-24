@@ -23,13 +23,17 @@ public class EventLogService {
     @Value("${agencia.id:0}")
     private int currentAgenciaId;
 
+    // Em containers aponta para o volume (/dados/logs), para os logs sobreviverem ao reinício.
+    @Value("${logs.dir:logs}")
+    private String pastaLogs;
+
     private final ObjectMapper objectMapper;
     private BufferedWriter writer;
 
     @PostConstruct
     public void init() {
         try {
-            Path logsDir = Paths.get("logs");
+            Path logsDir = Paths.get(pastaLogs);
             if (!Files.exists(logsDir)) {
                 Files.createDirectories(logsDir);
             }

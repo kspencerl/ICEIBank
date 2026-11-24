@@ -1,3 +1,7 @@
+# Sprint 4: as 3 agências em containers, cada uma com seu volume (estado + logs).
+# Suba com:  docker compose up --build -d
+name: iceibank
+
 services:
   rabbitmq:
     image: rabbitmq:4-management
@@ -15,14 +19,17 @@ services:
     restart: on-failure
     ports: ["4000:4000"]
     environment: &agencia-env
+      AGENCIA_ID: "0"
+      SERVER_PORT: "4000"
+      FALHA_2PC: "${FALHA_2PC_0:-}"
+      TOKEN_INTERNO: ${TOKEN_INTERNO:?Defina TOKEN_INTERNO no .env}
+      # Em containers, as agências se enxergam pelo nome do serviço, não por localhost.
+      BULLY_URLS: http://agencia-0:4000,http://agencia-1:4001,http://agencia-2:4002
+      DATA_DIR: /dados
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
       AUTH_USERNAME: ${AUTH_USERNAME:?Defina AUTH_USERNAME no .env}
       AUTH_PASSWORD: ${AUTH_PASSWORD:?Defina AUTH_PASSWORD no .env}
-      TOKEN_INTERNO: ${TOKEN_INTERNO:?Defina TOKEN_INTERNO no .env}
-      BULLY_URLS: http://agencia-0:4000,http://agencia-1:4000,http://agencia-2:4000
-      SERVER_PORT: 4000
-      AGENCIA_ID: 0
     volumes:
       - agencia-0-data:/dados
     depends_on: [rabbitmq]
@@ -30,10 +37,12 @@ services:
   agencia-1:
     build: ./agencia
     restart: on-failure
-    ports: ["4001:4000"]
+    ports: ["4001:4001"]
     environment:
       <<: *agencia-env
-      AGENCIA_ID: 1
+      AGENCIA_ID: "1"
+      SERVER_PORT: "4001"
+      FALHA_2PC: "${FALHA_2PC_1:-}"
     volumes:
       - agencia-1-data:/dados
     depends_on: [rabbitmq]
@@ -41,10 +50,12 @@ services:
   agencia-2:
     build: ./agencia
     restart: on-failure
-    ports: ["4002:4000"]
+    ports: ["4002:4002"]
     environment:
       <<: *agencia-env
-      AGENCIA_ID: 2
+      AGENCIA_ID: "2"
+      SERVER_PORT: "4002"
+      FALHA_2PC: "${FALHA_2PC_2:-}"
     volumes:
       - agencia-2-data:/dados
     depends_on: [rabbitmq]

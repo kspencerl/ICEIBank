@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
@@ -41,6 +42,26 @@ public class ContaController {
     public ContaController(AppRouting appRouting, RelogioVetorial relogio, EventLogService registro,
                            ContaRepository contas, ValidacaoFinanceira validacaoFinanceira) {
         this(appRouting, relogio, registro, contas, validacaoFinanceira, null);
+    }
+
+    private double reservado(Conta conta) {
+        return saldo == null ? 0.0 : saldo.reservado(conta.getId());
+    }
+
+    private double disponivel(Conta conta) {
+        return conta.getSaldo() - reservado(conta);
+    }
+
+    /** Visão pública da conta: saldo, quanto está reservado pelo 2PC e quanto pode ser gasto. */
+    Map<String, Object> visao(Conta conta) {
+        Map<String, Object> v = new LinkedHashMap<>();
+        v.put("id", conta.getId());
+        v.put("nomeAluno", conta.getNomeAluno());
+        v.put("saldo", conta.getSaldo());
+        v.put("reservado", reservado(conta));
+        v.put("disponivel", disponivel(conta));
+        v.put("vetorAtual", relogio.valorAtual());
+        return v;
     }
 
     @PostMapping
@@ -82,7 +103,7 @@ public class ContaController {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(Map.of("erro", "Conta não encontrada nesta agência."));
             }
-            return ResponseEntity.ok(Map.of("id", conta.getId(), "nomeAluno", conta.getNomeAluno(), "saldo", conta.getSaldo(), "vetorAtual", relogio.valorAtual()));
+            return ResponseEntity.ok(visao(conta));
         }
     }
 
@@ -108,7 +129,7 @@ public class ContaController {
                 "valor", req.valor(),
                 "novoSaldo", conta.getSaldo()));
 
-            return ResponseEntity.ok(Map.of("id", conta.getId(), "nomeAluno", conta.getNomeAluno(), "saldo", conta.getSaldo(), "vetorAtual", relogio.valorAtual()));
+            return ResponseEntity.ok(visao(conta));
         }
     }
 
@@ -124,9 +145,10 @@ public class ContaController {
                 return ResponseEntity.badRequest()
                     .body(Map.of("erro", "O valor deve ser positivo e finito."));
             }
-            double disponivel = saldo == null ? conta.getSaldo() : saldo.disponivel(id, conta.getSaldo());
-            if (disponivel < req.valor()) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            // O saque respeita o saldo disponível: valores reservados por transações 2PC
+            // ainda em andamento (ou "em dúvida") não podem ser gastos.
+            if (disponivel(conta) < req.valor()) {
+                return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
                         .body(Map.of("erro", "Saldo insuficiente."));
             }
 
@@ -139,7 +161,7 @@ public class ContaController {
                 "valor", req.valor(),
                 "novoSaldo", conta.getSaldo()));
 
-            return ResponseEntity.ok(Map.of("id", conta.getId(), "nomeAluno", conta.getNomeAluno(), "saldo", conta.getSaldo(), "vetorAtual", relogio.valorAtual()));
+            return ResponseEntity.ok(visao(conta));
         }
     }
 }

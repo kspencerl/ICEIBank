@@ -10,7 +10,6 @@ RUN ./gradlew bootJar --no-daemon
 FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=build /app/build/libs/*.jar app.jar
-EXPOSE 4000
-ENV ESTADO_ARQUIVO=/dados/estado.json
+ENV DATA_DIR=/dados
 VOLUME ["/dados"]
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

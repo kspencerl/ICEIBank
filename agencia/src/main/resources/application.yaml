@@ -34,8 +34,11 @@ bully:
   heartbeat-ms: ${BULLY_HEARTBEAT_MS:3000}
   timeout-ms: ${BULLY_TIMEOUT_MS:1000}
 
-# O arquivo sera usado pelo estado duravel introduzido na proxima etapa do Sprint 4.
+# Estado duravel (contas, reservas e transacoes 2PC) e logs de eventos.
+# Em containers, DATA_DIR aponta para o volume /dados; fora deles, para agencia/data.
 estado:
-  arquivo: ${ESTADO_ARQUIVO:/dados/estado.json}
+  arquivo: ${ESTADO_ARQUIVO:${DATA_DIR:data}/estado-agencia-${AGENCIA_ID:0}.json}
+logs:
+  dir: ${LOGS_DIR:${DATA_DIR:.}/logs}
 interno:
   segredo: ${TOKEN_INTERNO:${INTERNO_SEGREDO:nao-configurado}}
