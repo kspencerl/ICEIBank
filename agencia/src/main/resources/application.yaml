@@ -40,5 +40,11 @@ estado:
   arquivo: ${ESTADO_ARQUIVO:${DATA_DIR:data}/estado-agencia-${AGENCIA_ID:0}.json}
 logs:
   dir: ${LOGS_DIR:${DATA_DIR:.}/logs}
+# Prazos do 2PC (voto/decisao, reentrega do coordenador e resolucao de duvida).
+twopc:
+  timeout-ms: ${TWOPC_TIMEOUT_MS:2000}
+  intervalo-reentrega-ms: ${TWOPC_INTERVALO_REENTREGA_MS:3000}
+  intervalo-resolucao-ms: ${TWOPC_INTERVALO_RESOLUCAO_MS:3000}
+
 interno:
   segredo: ${TOKEN_INTERNO:${INTERNO_SEGREDO:nao-configurado}}
