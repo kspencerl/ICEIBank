@@ -33,6 +33,11 @@ services:
     volumes:
       - agencia-0-data:/dados
     depends_on: [rabbitmq]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$$SERVER_PORT/saude || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
 
   agencia-1:
     build: ./agencia
@@ -46,6 +51,11 @@ services:
     volumes:
       - agencia-1-data:/dados
     depends_on: [rabbitmq]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$$SERVER_PORT/saude || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
 
   agencia-2:
     build: ./agencia
@@ -59,6 +69,11 @@ services:
     volumes:
       - agencia-2-data:/dados
     depends_on: [rabbitmq]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$$SERVER_PORT/saude || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
 
 volumes:
   rabbitmq-data:

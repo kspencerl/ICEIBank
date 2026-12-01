@@ -203,3 +203,19 @@ Se a Agência 0 está no evento de contador 10 e recebe uma mensagem com timesta
 3. UI otimista significa mostrar o resultado esperado antes de ter certeza de que ele vai acontecer. Que risco isso traz para um aplicativo bancário, especificamente? Como seu design tenta reduzir esse risco?
 
 - R: O risco é a pessoa acreditar que um valor previsto já foi confirmado e tomar decisões com base nele. O app distingue o saldo confirmado do previsto, mostra o estado da operação e mantém a fila visível. Só move o valor para o saldo confirmado após a resposta da agência. Se houver recusa, remove o efeito da previsão, atualiza o saldo real e pede revisão. Ainda é possível registrar saques e transferências offline até o saldo previsto. Em um banco real, eu bloquearia ou limitaria débitos offline e deixaria explícito que o valor é apenas uma previsão.
+
+# Sprint 4
+
+## 2.1 Funcionalidade adicional — endpoint de saúde (`GET /saude`) com healthcheck no Docker Compose
+
+Cada agência expõe `GET /saude`, uma rota **pública** (sem JWT e sem token interno, liberada no `SecurityConfig`) que responde `{"status":"ok","agencia":<id>}`. O `docker-compose.yml` usa essa rota no `healthcheck` de cada agência (`curl -fsS http://localhost:$SERVER_PORT/saude`, a cada 10 s, timeout de 3 s, 6 tentativas). Como a imagem `eclipse-temurin:25-jre` não traz `wget` nem `curl`, o `Dockerfile` instala o `curl` na etapa final.
+
+Por que isso é útil neste sprint:
+
+- **"Up" não é "pronta".** O container fica "Up" assim que a JVM inicia, mas o Spring leva cerca de 20 s para subir, carregar o estado durável e rodar a recuperação do 2PC (`Coordenador.recuperar()`). A rota só responde depois de tudo isso, então `(healthy)` significa "pronta para receber requisições". Durante a subida, o `docker compose ps` mostra `health: starting`.
+- **Testes de falha mais confiáveis.** Nos cenários da Parte D, uma agência cai (`Runtime.halt(1)`) e o Docker a reinicia. Os scripts de teste esperam o estado `healthy` (ou o `/saude` responder) antes de verificar a recuperação, em vez de usar `sleep` fixo.
+- **Diferença em relação ao `/bully/lider`.** O `/bully/lider` também é público, mas responde sobre a liderança, não sobre a prontidão da agência. Usá-lo como healthcheck misturaria as duas coisas.
+
+Limitação: o healthcheck só **observa**. Com `restart: on-failure`, o Docker reinicia o container quando o processo termina com erro, mas não quando ele fica `unhealthy` (isso exigiria um orquestrador como Swarm/Kubernetes ou um monitor externo).
+
+Evidência: `evidencias/sprint4/funcionalidade-adicional.png` mostra o `/saude` respondendo sem autenticação nas 3 agências, o healthcheck configurado, as agências `(healthy)` e uma agência reiniciada passando de `health: starting` para `healthy`.
