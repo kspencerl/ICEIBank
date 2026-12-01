@@ -30,33 +30,48 @@ public class SincronizacaoController {
     @PostMapping("/contas/{id}/sincronizar")
     public ResponseEntity<?> sincronizar(@PathVariable int id, @RequestBody Operacao op) {
         synchronized (relogio) {
-            if (op.operacaoId() == null || op.operacaoId().isBlank()) {
-                return ResponseEntity.badRequest().body(Map.of("erro", "operacaoId obrigatório."));
-            }
-            Processada anterior = processadas.get(op.operacaoId());
-            if (anterior != null) {
-                return mesmaOperacao(anterior, id, op)
-                        ? ResponseEntity.ok(anterior.resultado())
-                        : ResponseEntity.status(409).body(Map.of("erro", "Identificador reutilizado com outros dados."));
-            }
-            if (repositorio.buscar(id) == null) {
-                return ResponseEntity.status(404).body(Map.of("erro", "Conta não encontrada nesta agência."));
-            }
-            if (!CompararVetores.iguais(op.vetorConhecido(), relogio.valorAtual())) {
-                return ResponseEntity.status(409).body(Map.of(
-                        "erro", "Conflito: o estado da agência mudou. Revise a operação.",
-                        "vetorAtual", relogio.valorAtual(), "contaAtual", contas.consultarSaldo(id).getBody()));
-            }
-            ResponseEntity<?> resposta = aplicar(id, op);
-            if (!resposta.getStatusCode().is2xxSuccessful()) return resposta;
-
-            registro.registrarEvento(relogio.eventoLocal(), "SINCRONIZACAO_OFFLINE",
-                    Map.of("id", id, "tipo", op.tipo(), "valor", op.valor(), "operacaoId", op.operacaoId()));
-            Object resultado = Map.of("operacaoId", op.operacaoId(), "vetorAtual", relogio.valorAtual(),
-                    "contaAtual", contas.consultarSaldo(id).getBody(), "resultado", resposta.getBody());
-            processadas.put(op.operacaoId(), new Processada(id, op, resultado));
-            return ResponseEntity.ok(resultado);
+            ResponseEntity<?> recusa = verificar(id, op);
+            if (recusa != null) return recusa;
+            if (!"TRANSFERENCIA".equals(op.tipo())) return concluir(id, op, aplicar(id, op));
         }
+        // Sprint 4: a transferência passa pelo 2PC, em que a líder chama as agências por HTTP
+        // (inclusive esta). Por isso ela roda FORA do lock global, senão a agência travaria
+        // esperando por si mesma.
+        ResponseEntity<?> resposta = aplicar(id, op);
+        synchronized (relogio) {
+            return concluir(id, op, resposta);
+        }
+    }
+
+    private ResponseEntity<?> verificar(int id, Operacao op) {
+        if (op.operacaoId() == null || op.operacaoId().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("erro", "operacaoId obrigatório."));
+        }
+        Processada anterior = processadas.get(op.operacaoId());
+        if (anterior != null) {
+            return mesmaOperacao(anterior, id, op)
+                    ? ResponseEntity.ok(anterior.resultado())
+                    : ResponseEntity.status(409).body(Map.of("erro", "Identificador reutilizado com outros dados."));
+        }
+        if (repositorio.buscar(id) == null) {
+            return ResponseEntity.status(404).body(Map.of("erro", "Conta não encontrada nesta agência."));
+        }
+        if (!CompararVetores.iguais(op.vetorConhecido(), relogio.valorAtual())) {
+            return ResponseEntity.status(409).body(Map.of(
+                    "erro", "Conflito: o estado da agência mudou. Revise a operação.",
+                    "vetorAtual", relogio.valorAtual(), "contaAtual", contas.consultarSaldo(id).getBody()));
+        }
+        return null;
+    }
+
+    private ResponseEntity<?> concluir(int id, Operacao op, ResponseEntity<?> resposta) {
+        if (!resposta.getStatusCode().is2xxSuccessful()) return resposta;
+        registro.registrarEvento(relogio.eventoLocal(), "SINCRONIZACAO_OFFLINE",
+                Map.of("id", id, "tipo", op.tipo(), "valor", op.valor(), "operacaoId", op.operacaoId()));
+        Object resultado = Map.of("operacaoId", op.operacaoId(), "vetorAtual", relogio.valorAtual(),
+                "contaAtual", contas.consultarSaldo(id).getBody(), "resultado", resposta.getBody());
+        processadas.put(op.operacaoId(), new Processada(id, op, resultado));
+        return ResponseEntity.ok(resultado);
     }
 
     private ResponseEntity<?> aplicar(int id, Operacao op) {

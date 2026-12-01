@@ -12,7 +12,9 @@ function explainError(error, fallback = 'Nao foi possivel concluir a operacao.')
   if (error.status === 401) return 'Sessao ausente ou expirada. Faca login novamente.';
   if (error.status === 404) return 'Conta nao encontrada nesta agencia.';
   if (error.status === 400) return error.body?.erro || 'Operacao invalida. Confira os dados informados.';
-  if (error.status === 503) return 'Mensageria indisponivel. A transferencia nao foi realizada.';
+  // Sprint 4: a transferencia passa pelo 2PC. 422 = abortada (motivos no corpo); 503 = sem lider/coordenador.
+  if (error.status === 422) return error.body?.erro || 'Operacao recusada: saldo insuficiente ou conta inexistente.';
+  if (error.status === 503) return error.body?.erro || 'Coordenador indisponivel. Consulte o saldo antes de tentar de novo.';
   return error.body?.erro || fallback;
 }
 

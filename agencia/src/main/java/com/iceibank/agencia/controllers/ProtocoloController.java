@@ -2,6 +2,7 @@ package com.iceibank.agencia.controllers;
 
 import com.iceibank.agencia.persistence.ArmazenamentoService;
 import com.iceibank.agencia.persistence.EstadoDuravel.Operacao;
+import com.iceibank.agencia.services.Coordenador;
 import com.iceibank.agencia.services.Participante;
 import com.iceibank.agencia.services.RelogioVetorial;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Rotas internas do 2PC (chamadas apenas por outras agências). Todas exigem o cabeçalho
+ * Rotas internas do 2PC (o /2pc/coordenar fica no TransferenciaController) (chamadas apenas por outras agências). Todas exigem o cabeçalho
  * x-token-interno, verificado pelo AutenticacaoInternaFilter.
  */
 @RestController @RequestMapping("/2pc") @RequiredArgsConstructor
@@ -22,6 +23,7 @@ public class ProtocoloController {
 
     private final ArmazenamentoService armazenamento;
     private final Participante participante;
+    private final Coordenador coordenador;
     private final RelogioVetorial relogio;
 
     @PostMapping("/preparar")
@@ -41,6 +43,12 @@ public class ProtocoloController {
         }
         Map<String, Object> r = participante.decidir(req.txId(), req.decisao(), req.vetorEnvio());
         return ResponseEntity.status(r.containsKey("erro") ? 409 : 200).body(r);
+    }
+
+    /** Um participante em dúvida pergunta à coordenadora qual foi a decisão. */
+    @GetMapping("/status/{txId}")
+    public Map<String, Object> status(@PathVariable String txId) {
+        return coordenador.statusDe(txId);
     }
 
     @GetMapping("/transacoes")
