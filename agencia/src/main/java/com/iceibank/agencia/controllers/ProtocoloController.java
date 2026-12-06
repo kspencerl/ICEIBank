@@ -5,6 +5,7 @@ import com.iceibank.agencia.persistence.EstadoDuravel.Operacao;
 import com.iceibank.agencia.services.Coordenador;
 import com.iceibank.agencia.services.Participante;
 import com.iceibank.agencia.services.RelogioVetorial;
+import com.iceibank.agencia.services.SaldoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,6 +26,7 @@ public class ProtocoloController {
     private final Participante participante;
     private final Coordenador coordenador;
     private final RelogioVetorial relogio;
+    private final SaldoService saldo;
 
     @PostMapping("/preparar")
     public ResponseEntity<?> preparar(@RequestBody PrepararRequest req) {
@@ -56,6 +58,12 @@ public class ProtocoloController {
         synchronized (relogio) {
             var e = armazenamento.estado();
             Map<String, Object> r = new LinkedHashMap<>();
+            // Contas com saldo e reservado: permite conferir o invariante (soma dos saldos) e reservas presas.
+            r.put("contas", e.contas.values().stream().map(c -> {
+                Map<String, Object> v = new LinkedHashMap<>();
+                v.put("id", c.getId()); v.put("saldo", c.getSaldo()); v.put("reservado", saldo.reservado(c.getId()));
+                return v;
+            }).toList());
             r.put("coordenacoes", e.coordenacoes.values());
             r.put("participacoes", e.participacoes.values());
             r.put("reservas", e.reservas);
