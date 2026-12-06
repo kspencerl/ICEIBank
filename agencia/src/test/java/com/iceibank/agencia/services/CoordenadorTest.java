@@ -31,7 +31,7 @@ class CoordenadorTest {
         var roteamento = mock(AppRouting.class);
         when(roteamento.obterAgenciaResponsavel(anyInt())).thenAnswer(i -> new AgenciaConfig((int) i.getArgument(0) % 3, "x"));
         coordenador = new Coordenador(2, armazenamento, new RelogioVetorial(2, 3), mock(EventLogService.class),
-                cliente, roteamento, new Falhas("", 2, pasta.toString()), 2000, 3000);
+                cliente, roteamento, new Falhas("", 2, pasta.toString()), null, 2000, 3000);
     }
 
     private static ClienteInterno.Resposta ok(Map<String, Object> corpo) { return new ClienteInterno.Resposta(200, corpo); }

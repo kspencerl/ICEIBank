@@ -1,0 +1,43 @@
+// Funções Lambda do ICEIBank (Parte F), em Java como o backend.
+// Empacote com:  ./gradlew pacotes   (gera serverless/build/<funcao>.zip)
+// O .zip segue o formato da Lambda Java: classes na raiz e dependências em lib/.
+subprojects {
+    apply plugin: 'java'
+
+    repositories { mavenCentral() }
+
+    java {
+        toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    }
+    // Runtime java21 da Lambda (o mais recente suportado pelo LocalStack e pela AWS).
+    tasks.withType(JavaCompile).configureEach { options.release = 21 }
+
+    dependencies {
+        implementation 'com.amazonaws:aws-lambda-java-core:1.4.1'
+        implementation 'com.amazonaws:aws-lambda-java-events:3.16.1'
+        implementation platform('software.amazon.awssdk:bom:2.60.0')
+        implementation 'software.amazon.awssdk:s3'
+        implementation 'software.amazon.awssdk:dynamodb'
+        implementation 'software.amazon.awssdk:url-connection-client'
+        implementation 'com.fasterxml.jackson.core:jackson-databind:2.21.0'
+        runtimeOnly 'org.slf4j:slf4j-nop:1.7.36' // silencia o aviso de logger ausente do SDK
+    }
+
+    configurations.configureEach {
+        // Só o cliente HTTP leve (url-connection); os outros deixariam o .zip bem maior.
+        exclude group: 'software.amazon.awssdk', module: 'apache-client'
+        exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
+    }
+
+    tasks.register('pacote', Zip) {
+        archiveFileName = "${project.name}.zip"
+        destinationDirectory = rootProject.layout.buildDirectory
+        from compileJava
+        from processResources
+        into('lib') { from configurations.runtimeClasspath }
+    }
+}
+
+tasks.register('pacotes') {
+    dependsOn subprojects.collect { it.tasks.named('pacote') }
+}

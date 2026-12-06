@@ -1,0 +1,2 @@
+rootProject.name = 'iceibank-serverless'
+include 'gerar-comprovante', 'consultar-comprovante'

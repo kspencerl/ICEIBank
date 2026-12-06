@@ -46,6 +46,7 @@ public class Coordenador {
     private final ClienteInterno cliente;
     private final AppRouting roteamento;
     private final Falhas falhas;
+    private final EventosNuvem eventosNuvem;
     private final Duration timeout;
     private final long intervaloReentregaMs;
     private final ExecutorService mensagens = Executors.newCachedThreadPool();
@@ -53,11 +54,12 @@ public class Coordenador {
 
     public Coordenador(@Value("${agencia.id:0}") int idAgencia, ArmazenamentoService armazenamento,
                        RelogioVetorial relogio, EventLogService registro, ClienteInterno cliente,
-                       AppRouting roteamento, Falhas falhas,
+                       AppRouting roteamento, Falhas falhas, EventosNuvem eventosNuvem,
                        @Value("${twopc.timeout-ms:2000}") long timeoutMs,
                        @Value("${twopc.intervalo-reentrega-ms:3000}") long intervaloReentregaMs) {
         this.idAgencia = idAgencia; this.armazenamento = armazenamento; this.relogio = relogio;
         this.registro = registro; this.cliente = cliente; this.roteamento = roteamento; this.falhas = falhas;
+        this.eventosNuvem = eventosNuvem;
         this.timeout = Duration.ofMillis(timeoutMs);
         this.intervaloReentregaMs = intervaloReentregaMs;
     }
@@ -95,6 +97,7 @@ public class Coordenador {
             registro.registrarEvento(relogio.eventoLocal(), "2PC_DECISAO_" + coord.decisao, Map.of("txId", coord.txId));
         }
         falhas.falhar("coordenador-apos-decidir");
+        if (eventosNuvem != null) eventosNuvem.publicarDecisao(coord); // notificação opcional, fora do caminho crítico
 
         // FASE 2: comunica a decisão a todos
         entregarATodos(coord);
