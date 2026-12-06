@@ -40,6 +40,7 @@ public class SecurityConfig {
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint((request, response, authException) -> {
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                     response.setContentType("application/json");
+                    response.setCharacterEncoding("UTF-8"); // sem isso, "inválido" chega corrompido ao cliente
                     response.getWriter().write("{\"erro\":\"Token JWT ausente, inválido ou expirado.\"}");
                 }))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
